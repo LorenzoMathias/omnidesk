@@ -1,7 +1,7 @@
 # OmniDesk
 
 ## Sobre
-O OmniDesk é um **projeto prático de estudo e portfólio** focado em arquitetura distribuída, SSO (OAuth 2.1/OIDC), mensageria CDC e IA, simulando um ecossistema de Help Desk Corporativo e Base de Conhecimento. Para detalhes técnicos, guardrails e decisões de arquitetura, consulte [ARCHITECTURE.md](./ARCHITECTURE.md).
+O OmniDesk é um **projeto prático de estudo** focado em arquitetura distribuída, SSO (OAuth 2.1/OIDC), mensageria CDC e IA, simulando um ecossistema de Help Desk Corporativo e Base de Conhecimento. Para detalhes técnicos, guardrails e decisões de arquitetura, consulte [ARCHITECTURE.md](./ARCHITECTURE.md).
 
 ## Stack
 - **Infra:** Docker e Docker Compose + Nginx
