@@ -4,6 +4,7 @@ const config = useRuntimeConfig()
 const route = useRoute()
 
 const docsUrl = computed(() => `${config.public.apiBase.replace(/\/$/, '')}/docs/api`)
+const aiDrawerOpen = ref(false)
 
 const navItems = [
   { label: 'Chamados', to: '/tickets', icon: 'ticket' },
@@ -56,7 +57,16 @@ const roleLabel = computed(() => {
           <span>{{ item.label }}</span>
         </NuxtLink>
 
-        <div class="pt-4 mt-4 border-t border-slate-800">
+        <div class="pt-4 mt-4 border-t border-slate-800 space-y-1.5">
+          <button
+            type="button"
+            class="w-full flex items-center justify-between px-3.5 py-2 rounded-lg text-xs font-medium text-blue-200 bg-slate-800/80 hover:bg-blue-600 hover:text-white transition-colors"
+            @click="aiDrawerOpen = true"
+          >
+            <span>Assistente IA (KB)</span>
+            <span class="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-200">RAG</span>
+          </button>
+
           <a
             :href="docsUrl"
             target="_blank"
@@ -93,5 +103,7 @@ const roleLabel = computed(() => {
         <slot />
       </div>
     </main>
+
+    <AiAssistantDrawer :open="aiDrawerOpen" @close="aiDrawerOpen = false" />
   </div>
 </template>

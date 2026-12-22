@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AiAssistantController;
 use App\Http\Controllers\Api\V1\KbArticleController;
 use App\Http\Controllers\Api\V1\TicketCommentController;
 use App\Http\Controllers\Api\V1\TicketController;
@@ -49,5 +50,17 @@ Route::prefix('v1')
             Route::post('/kb/articles', [KbArticleController::class, 'store'])->name('articles.store');
             Route::match(['put', 'patch'], '/kb/articles/{article}', [KbArticleController::class, 'update'])->name('articles.update');
             Route::delete('/kb/articles/{article}', [KbArticleController::class, 'destroy'])->name('articles.destroy');
+        });
+
+        // Assistente de IA, RAG & FinOps (Fase 3)
+        Route::middleware(CheckToken::using('kb:read'))->group(function (): void {
+            Route::get('/ai/providers', [AiAssistantController::class, 'providers'])->name('ai.providers');
+            Route::post('/ai/ask', [AiAssistantController::class, 'ask'])->name('ai.ask');
+            Route::get('/ai/usage', [AiAssistantController::class, 'usage'])->name('ai.usage');
+        });
+
+        Route::middleware(CheckToken::using('tickets:read', 'kb:read'))->group(function (): void {
+            Route::post('/tickets/{ticket}/ai-suggest', [AiAssistantController::class, 'suggestForTicket'])
+                ->name('tickets.ai_suggest');
         });
     });

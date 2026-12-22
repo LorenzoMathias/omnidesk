@@ -9,6 +9,7 @@ from confluent_kafka import Consumer, KafkaError
 from app.chunker import chunk_document
 from app.config import WorkerConfig
 from app.db import RagRepository
+from app.embeddings import EmbeddingProviderFactory
 
 
 def log(level: str, msg: str, **meta: Any) -> None:
@@ -46,6 +47,7 @@ class RagCdcConsumer:
     def __init__(self, config: WorkerConfig) -> None:
         self._config = config
         self._repo = RagRepository(config)
+        self._embedder = EmbeddingProviderFactory.create(config)
         self._running = True
 
     def stop(self, *_args: Any) -> None:
@@ -57,6 +59,19 @@ class RagCdcConsumer:
         signal.signal(signal.SIGINT, self.stop)
 
         self._repo.wait_until_ready()
+
+        try:
+            backfilled = self._repo.backfill_missing_embeddings(self._embedder)
+            if backfilled > 0:
+                log(
+                    "info",
+                    "Backfilled embeddings for existing KB chunks",
+                    chunks_updated=backfilled,
+                    embedding_provider=self._embedder.name,
+                    embedding_model=self._embedder.model,
+                )
+        except Exception as exc:
+            log("warn", "Could not backfill embeddings on startup", error=str(exc))
 
         consumer = Consumer(
             {
@@ -76,6 +91,8 @@ class RagCdcConsumer:
             topic=self._config.kafka_topic,
             chunk_size=self._config.chunk_size,
             chunk_overlap=self._config.chunk_overlap,
+            embedding_provider=self._embedder.name,
+            embedding_model=self._embedder.model,
         )
 
         try:
@@ -151,6 +168,7 @@ class RagCdcConsumer:
         )
 
         chunks = []
+        embeddings = []
         article_meta = None
         if not should_purge and after is not None:
             article_meta = {
@@ -166,6 +184,10 @@ class RagCdcConsumer:
                 chunk_size=self._config.chunk_size,
                 chunk_overlap=self._config.chunk_overlap,
             )
+            embeddings = [
+                self._embedder.embed(f"{article_meta['title']}\n\n{chunk.content}")
+                for chunk in chunks
+            ]
 
         action, count = self._repo.apply_article_event(
             consumer_group=self._config.kafka_group_id,
@@ -178,6 +200,7 @@ class RagCdcConsumer:
             article_meta=article_meta,
             chunks=chunks,
             source_meta={"op": op, "lsn": source.get("lsn")},
+            embeddings=embeddings,
         )
 
         log(
@@ -187,6 +210,7 @@ class RagCdcConsumer:
             article_id=article_id,
             op=op,
             chunks_affected=count,
+            embedding_model=self._embedder.model if embeddings else None,
             topic=topic,
             partition=partition,
             offset=offset,

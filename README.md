@@ -18,7 +18,7 @@ Projeto prático para fins de estudos sobre arquitetura distribuída com autenti
 - [x] **Etapa 2:** SSO (OAuth 2.1 + PKCE + OIDC), rotação de refresh token com detecção de reuso, gestão de sessões, CRUDs e OpenAPI 3.1
 - [x] **Etapa 3:** Frontend Nuxt 3 integrado ao fluxo PKCE, single-flight lock e auditoria AppSec (25 testes / 372 asserções)
 - [x] **Fase 2:** CDC com Debezium + Kafka e workers assíncronos (`node-notifier`, `python-rag`, `php-audit`)
-- [ ] **Fase 3:** Assistente de IA com RAG e orquestração multiagente
+- [x] **Fase 3:** Assistente de IA com Abstração de LLMs (Adapter Pattern), RAG híbrido, telemetria FinOps e integração Nuxt 3
 - [ ] **Fase 4:** CI/CD e automação de deploy
 
 ## Como rodar localmente

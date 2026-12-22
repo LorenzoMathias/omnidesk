@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Ticket, TicketComment, TicketPriority, TicketStatus } from '~/types/api'
+import type { AiRagResponse, Ticket, TicketComment, TicketPriority, TicketStatus } from '~/types/api'
 
 const route = useRoute()
 const auth = useAuth()
@@ -17,6 +17,10 @@ const updateSuccess = ref<string | null>(null)
 const commentBody = ref('')
 const commentInternal = ref(false)
 const sendingComment = ref(false)
+
+const aiSuggestion = ref<AiRagResponse | null>(null)
+const aiLoading = ref(false)
+const aiError = ref<string | null>(null)
 
 async function loadTicket(): Promise<void> {
   loading.value = true
@@ -76,6 +80,28 @@ async function addComment(): Promise<void> {
   } finally {
     sendingComment.value = false
   }
+}
+
+async function generateAiSuggestion(): Promise<void> {
+  if (!ticket.value) return
+  aiLoading.value = true
+  aiError.value = null
+  try {
+    const res = await apiFetch<{ data: AiRagResponse }>(`/api/v1/tickets/${ticket.value.id}/ai-suggest`, {
+      method: 'POST',
+      body: { provider: 'auto', top_k: 4 },
+    })
+    aiSuggestion.value = res.data
+  } catch (err: any) {
+    aiError.value = err?.data?.message || 'Não foi possível gerar a sugestão com IA.'
+  } finally {
+    aiLoading.value = false
+  }
+}
+
+function applyAiSuggestionToComment(): void {
+  if (!aiSuggestion.value) return
+  commentBody.value = aiSuggestion.value.answer
 }
 
 function formatDate(iso: string | null): string {
@@ -249,6 +275,69 @@ onMounted(loadTicket)
           <div class="flex justify-between">
             <span class="text-slate-400">Resolvido em</span>
             <span>{{ formatDate(ticket.resolved_at) }}</span>
+          </div>
+        </div>
+
+        <!-- Assistente de IA discreto para sugestão baseada na KB -->
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-semibold text-slate-900 uppercase tracking-wider">Assistente IA</h2>
+            <span class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">RAG</span>
+          </div>
+          <p class="text-xs text-slate-500">
+            Consulte a Base de Conhecimento para gerar um rascunho de resposta fundamentado para este chamado.
+          </p>
+
+          <button
+            type="button"
+            :disabled="aiLoading"
+            class="w-full py-2 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold disabled:opacity-60 transition-colors"
+            @click="generateAiSuggestion"
+          >
+            {{ aiLoading ? 'Consultando Base de Conhecimento...' : 'Sugerir resposta com IA' }}
+          </button>
+
+          <div v-if="aiError" class="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">
+            {{ aiError }}
+          </div>
+
+          <div v-if="aiSuggestion" class="space-y-3 pt-1">
+            <div class="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 whitespace-pre-line leading-relaxed max-h-60 overflow-y-auto">
+              {{ aiSuggestion.answer }}
+            </div>
+
+            <button
+              type="button"
+              class="w-full py-1.5 px-3 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold transition-colors"
+              @click="applyAiSuggestionToComment"
+            >
+              Usar no comentário
+            </button>
+
+            <div v-if="aiSuggestion.sources.length > 0" class="space-y-1.5">
+              <div class="text-[11px] font-semibold text-slate-600 uppercase tracking-wider">
+                Fontes da KB ({{ aiSuggestion.sources.length }})
+              </div>
+              <div
+                v-for="(source, idx) in aiSuggestion.sources"
+                :key="`${source.article_id}-${source.chunk_index}`"
+                class="rounded-lg border border-slate-100 bg-slate-50/80 px-2.5 py-2 text-[11px]"
+              >
+                <div class="font-medium text-slate-800">
+                  [Fonte {{ idx + 1 }}] {{ source.article_title }}
+                </div>
+                <div class="text-slate-400">
+                  {{ source.article_category }} &middot; relevância {{ Math.round(source.score * 100) }}%
+                </div>
+              </div>
+            </div>
+
+            <div class="text-[11px] text-slate-400 border-t border-slate-100 pt-2 flex flex-wrap gap-x-2 gap-y-0.5">
+              <span>{{ aiSuggestion.finops.provider }} / {{ aiSuggestion.finops.model }}</span>
+              <span>&middot; {{ aiSuggestion.finops.total_tokens }} tokens</span>
+              <span>&middot; {{ aiSuggestion.finops.latency_ms }} ms</span>
+              <span v-if="aiSuggestion.finops.cache_hit" class="text-emerald-600 font-medium">&middot; cache hit</span>
+            </div>
           </div>
         </div>
       </div>
