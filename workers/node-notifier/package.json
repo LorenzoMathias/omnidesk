@@ -1,0 +1,14 @@
+{
+  "name": "omnidesk-node-notifier",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Idempotent Kafka CDC consumer for OmniDesk ticket and comment notifications",
+  "scripts": {
+    "start": "node src/index.js"
+  },
+  "dependencies": {
+    "kafkajs": "^2.2.4",
+    "pg": "^8.13.3"
+  }
+}

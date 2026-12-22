@@ -242,6 +242,90 @@ services:
     networks:
       - omnidesk_net
 
+  worker-node-notifier:
+    build:
+      context: ./workers/node-notifier
+      dockerfile: Dockerfile
+    container_name: omnidesk_worker_node_notifier
+    restart: unless-stopped
+    depends_on:
+      pgbouncer:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      debezium:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    environment:
+      KAFKA_BROKERS: kafka:9092
+      KAFKA_GROUP_ID: omnidesk-node-notifier
+      KAFKA_TOPICS: omnidesk.public.tickets,omnidesk.public.ticket_comments
+      NOTIFY_ON_SNAPSHOT: ${NOTIFY_ON_SNAPSHOT:-false}
+      DB_HOST: pgbouncer
+      DB_PORT: 6432
+      DB_DATABASE: ${POSTGRES_DB:-omnidesk}
+      DB_USERNAME: ${POSTGRES_USER:-omnidesk}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-omnidesk_secret_dev}
+    networks:
+      - omnidesk_net
+
+  worker-php-audit:
+    build:
+      context: ./workers/php-audit
+      dockerfile: Dockerfile
+    container_name: omnidesk_worker_php_audit
+    restart: unless-stopped
+    depends_on:
+      pgbouncer:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      debezium:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    environment:
+      KAFKA_BROKERS: kafka:9092
+      KAFKA_GROUP_ID: omnidesk-php-audit
+      KAFKA_TOPICS: omnidesk.public.tickets,omnidesk.public.ticket_comments,omnidesk.public.kb_articles
+      DB_HOST: pgbouncer
+      DB_PORT: 6432
+      DB_DATABASE: ${POSTGRES_DB:-omnidesk}
+      DB_USERNAME: ${POSTGRES_USER:-omnidesk}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-omnidesk_secret_dev}
+    networks:
+      - omnidesk_net
+
+  worker-python-rag:
+    build:
+      context: ./workers/python-rag
+      dockerfile: Dockerfile
+    container_name: omnidesk_worker_python_rag
+    restart: unless-stopped
+    depends_on:
+      pgbouncer:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      debezium:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    environment:
+      KAFKA_BROKERS: kafka:9092
+      KAFKA_GROUP_ID: omnidesk-python-rag
+      KAFKA_TOPIC: omnidesk.public.kb_articles
+      RAG_CHUNK_SIZE: ${RAG_CHUNK_SIZE:-500}
+      RAG_CHUNK_OVERLAP: ${RAG_CHUNK_OVERLAP:-80}
+      DB_HOST: pgbouncer
+      DB_PORT: 6432
+      DB_DATABASE: ${POSTGRES_DB:-omnidesk}
+      DB_USERNAME: ${POSTGRES_USER:-omnidesk}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-omnidesk_secret_dev}
+    networks:
+      - omnidesk_net
+
 volumes:
   postgres_data:
   frontend_node_modules:
