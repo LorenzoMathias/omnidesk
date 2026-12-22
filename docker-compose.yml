@@ -3,6 +3,14 @@ services:
     image: postgres:16-alpine
     container_name: omnidesk_postgres
     restart: unless-stopped
+    command:
+      - "postgres"
+      - "-c"
+      - "wal_level=logical"
+      - "-c"
+      - "max_wal_senders=4"
+      - "-c"
+      - "max_replication_slots=4"
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-omnidesk}
       POSTGRES_USER: ${POSTGRES_USER:-omnidesk}
@@ -123,9 +131,121 @@ services:
     networks:
       - omnidesk_net
 
+  kafka:
+    image: apache/kafka:3.9.0
+    container_name: omnidesk_kafka
+    restart: unless-stopped
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:9094
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:${KAFKA_PORT:-9094}
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_NUM_PARTITIONS: 3
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      CLUSTER_ID: ${KAFKA_CLUSTER_ID:-4L6g3nShT-eMCtK--X86sw}
+      KAFKA_HEAP_OPTS: ${KAFKA_HEAP_OPTS:--Xms256m -Xmx512m}
+    ports:
+      - "${KAFKA_PORT:-9094}:9094"
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 15
+      start_period: 20s
+    networks:
+      - omnidesk_net
+
+  debezium:
+    image: quay.io/debezium/connect:2.7.3.Final
+    container_name: omnidesk_debezium
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    environment:
+      BOOTSTRAP_SERVERS: kafka:9092
+      GROUP_ID: omnidesk-debezium
+      CONFIG_STORAGE_TOPIC: omnidesk_connect_configs
+      OFFSET_STORAGE_TOPIC: omnidesk_connect_offsets
+      STATUS_STORAGE_TOPIC: omnidesk_connect_statuses
+      CONFIG_STORAGE_REPLICATION_FACTOR: 1
+      OFFSET_STORAGE_REPLICATION_FACTOR: 1
+      STATUS_STORAGE_REPLICATION_FACTOR: 1
+      KEY_CONVERTER: org.apache.kafka.connect.json.JsonConverter
+      VALUE_CONVERTER: org.apache.kafka.connect.json.JsonConverter
+      CONNECT_KEY_CONVERTER_SCHEMAS_ENABLE: "false"
+      CONNECT_VALUE_CONVERTER_SCHEMAS_ENABLE: "false"
+      HEAP_OPTS: ${DEBEZIUM_HEAP_OPTS:--Xms256m -Xmx512m}
+      KAFKA_HEAP_OPTS: ${DEBEZIUM_HEAP_OPTS:--Xms256m -Xmx512m}
+    ports:
+      - "${DEBEZIUM_PORT:-8083}:8083"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8083/connectors > /dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 25s
+    networks:
+      - omnidesk_net
+
+  debezium-init:
+    image: quay.io/debezium/connect:2.7.3.Final
+    container_name: omnidesk_debezium_init
+    restart: "no"
+    depends_on:
+      debezium:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    environment:
+      DEBEZIUM_URL: http://debezium:8083
+      POSTGRES_DB: ${POSTGRES_DB:-omnidesk}
+      POSTGRES_USER: ${POSTGRES_USER:-omnidesk}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-omnidesk_secret_dev}
+    volumes:
+      - ./infra/debezium:/scripts:ro
+    entrypoint: ["/bin/bash", "/scripts/register-connector.sh"]
+    networks:
+      - omnidesk_net
+
+  kafka-ui:
+    image: ghcr.io/kafbat/kafka-ui:latest
+    container_name: omnidesk_kafka_ui
+    restart: unless-stopped
+    depends_on:
+      kafka:
+        condition: service_healthy
+      debezium:
+        condition: service_healthy
+    environment:
+      DYNAMIC_CONFIG_ENABLED: "true"
+      KAFKA_CLUSTERS_0_NAME: omnidesk-local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+      KAFKA_CLUSTERS_0_KAFKACONNECT_0_NAME: debezium
+      KAFKA_CLUSTERS_0_KAFKACONNECT_0_ADDRESS: http://debezium:8083
+      JAVA_OPTS: ${KAFKA_UI_JAVA_OPTS:--Xms256m -Xmx512m}
+    ports:
+      - "${KAFKA_UI_PORT:-8085}:8080"
+    networks:
+      - omnidesk_net
+
 volumes:
   postgres_data:
   frontend_node_modules:
+  kafka_data:
 
 networks:
   omnidesk_net:
