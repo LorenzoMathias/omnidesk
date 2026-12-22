@@ -1,30 +1,30 @@
 # OmniDesk
 
-## Sobre
-O OmniDesk é um **projeto prático de estudo** focado em arquitetura distribuída, SSO (OAuth 2.1/OIDC), mensageria CDC e IA, simulando um ecossistema de Help Desk Corporativo e Base de Conhecimento. Para detalhes técnicos, guardrails e decisões de arquitetura, consulte [ARCHITECTURE.md](./ARCHITECTURE.md).
+Projeto prático de arquitetura distribuída com autenticação SSO (OAuth 2.1 / OIDC), Change Data Capture (Kafka + Debezium) e Assistente de IA com RAG e arquitetura multiagente.
 
-## Stack
-- **Infra:** Docker e Docker Compose + Nginx
-- **Banco:** PostgreSQL 16 + PgBouncer
-- **Backend & SSO:** Laravel 13 + Passport (OAuth 2.1 / OIDC) + OpenAPI (Scramble)
-- **Frontend:** Nuxt 3 + TypeScript + Tailwind CSS
+> Para detalhes técnicos, contratos e decisões de arquitetura, consulte o [`ARCHITECTURE.md`](./ARCHITECTURE.md).
+
+## Stack Principal
+
+- **Backend:** Laravel 13 (PHP 8.4), Laravel Passport (OAuth 2.1 + PKCE + OIDC), Scramble (OpenAPI 3.1)
+- **Frontend:** Nuxt 3, TypeScript, Tailwind CSS
+- **Banco de Dados:** PostgreSQL 16 + PgBouncer (`transaction` mode)
+- **Mensageria & Workers (em evolução):** Kafka, Debezium, Node.js, Python (RAG/Multiagente) e PHP
+- **Infraestrutura:** Docker, Docker Compose e Nginx
 
 ## Roadmap
-- [x] **Fase 1:** Core API (Tickets e Base de Conhecimento), SSO (OAuth 2.1 PKCE + OIDC + sessões), OpenAPI e Frontend Nuxt 3 (validado com 25 testes automatizados)
-- [ ] **Fase 2:** Mensageria e CDC com Apache Kafka, Debezium e workers idempotentes (PHP, Node e Python)
-- [ ] **Fase 3:** Assistente de IA com abstração multi-LLM (OpenAI, Anthropic, Gemini), RAG e FinOps
-- [ ] **Fase 4:** Tuning de PostgreSQL em alto volume, CI/CD com rollback por tag e OpenTelemetry
+
+- [x] **Etapa 1:** Infraestrutura Docker, PostgreSQL 16, PgBouncer em modo `transaction` e setup do Laravel 13
+- [x] **Etapa 2:** SSO (OAuth 2.1 + PKCE + OIDC), rotação de refresh token com detecção de reuso, gestão de sessões, CRUDs e OpenAPI 3.1
+- [x] **Etapa 3:** Frontend Nuxt 3 integrado ao fluxo PKCE, single-flight lock e auditoria AppSec (25 testes / 372 asserções)
+- [ ] **Fase 2:** CDC com Debezium + Kafka e workers assíncronos (`node-notifier`, `python-rag`, `php-audit`)
+- [ ] **Fase 3:** Assistente de IA com RAG e orquestração multiagente
+- [ ] **Fase 4:** CI/CD e automação de deploy
 
 ## Como rodar localmente
+
 ```bash
-cp .env.example .env && cp backend/.env.example backend/.env
+git clone [https://github.com/LorenzoMathias/omnidesk.git](https://github.com/LorenzoMathias/omnidesk.git)
+cd omnidesk
+cp .env.example .env
 docker compose up -d --build
-docker compose exec backend php artisan migrate --seed
-```
-
-- **Portal (Nuxt 3):** http://localhost:3000 *(demo: `admin@omnidesk.local` / `OmniDesk@2026`)*
-- **Documentação OpenAPI:** http://localhost:8000/docs/api
-
-```bash
-docker compose exec backend php artisan test
-```
