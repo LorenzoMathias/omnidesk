@@ -9,8 +9,8 @@ class SsoClientSeeder extends Seeder
 {
     public function run(): void
     {
-        $clientId = env('SSO_WEB_CLIENT_ID', '01950000-0000-7000-8000-000000000001');
-        $redirectUri = env('SSO_WEB_CLIENT_REDIRECT_URI', 'http://localhost:3000/auth/callback');
+        $clientId = (string) config('passport.web_client_id', '01950000-0000-7000-8000-000000000001');
+        $redirectUri = (string) config('passport.web_client_redirect_uri', 'http://localhost:3000/auth/callback');
 
         $client = PassportClient::query()->find($clientId);
 

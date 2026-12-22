@@ -30,7 +30,7 @@ class TicketController extends Controller
 
         $query = Ticket::query()
             ->with(['requester', 'assignee'])
-            ->withCount('comments');
+            ->withCount($this->commentsCountRelation($user));
 
         if (! $user->isStaff()) {
             $query->where('requester_id', $user->id);
@@ -83,7 +83,7 @@ class TicketController extends Controller
             'requester_id' => $user->id,
         ]);
 
-        $ticket->load(['requester', 'assignee'])->loadCount('comments');
+        $ticket->load(['requester', 'assignee'])->loadCount($this->commentsCountRelation($user));
 
         return (new TicketResource($ticket))
             ->response()
@@ -109,7 +109,7 @@ class TicketController extends Controller
                 }
                 $query->with('author');
             },
-        ])->loadCount('comments');
+        ])->loadCount($this->commentsCountRelation($user));
 
         return new TicketResource($ticket);
     }
@@ -140,7 +140,7 @@ class TicketController extends Controller
         }
 
         $ticket->fill($validated)->save();
-        $ticket->load(['requester', 'assignee'])->loadCount('comments');
+        $ticket->load(['requester', 'assignee'])->loadCount($this->commentsCountRelation($user));
 
         return new TicketResource($ticket);
     }
@@ -157,5 +157,23 @@ class TicketController extends Controller
         return response()->json([
             'message' => 'Chamado removido com sucesso.',
         ]);
+    }
+
+    /**
+     * Impede que `comments_count` vaze a contagem de notas internas para usuários não-staff.
+     *
+     * @return array<string, \Closure>|string
+     */
+    private function commentsCountRelation(User $user): array|string
+    {
+        if ($user->isStaff()) {
+            return 'comments';
+        }
+
+        return [
+            'comments' => static function ($query): void {
+                $query->where('is_internal', false);
+            },
+        ];
     }
 }

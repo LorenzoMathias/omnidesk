@@ -70,7 +70,8 @@ class TicketAndKbApiTest extends TestCase
             ->assertJsonCount(1, 'data.comments')
             ->assertJsonPath('data.comments.0.is_internal', false);
 
-        // Usuário 1 pode excluir o próprio chamado (soft delete)
+        // Usuário 1 pode excluir o próprio chamado (soft delete) com scope tickets:write
+        Passport::actingAs($user1, ['tickets:read', 'tickets:write']);
         $this->deleteJson("/api/v1/tickets/{$ticketId}")->assertOk();
         $this->assertSoftDeleted(Ticket::class, ['id' => $ticketId]);
     }

@@ -131,14 +131,16 @@
             <button type="submit">Entrar com SSO</button>
         </form>
 
-        <div class="demo">
-            <strong>Contas de demonstração</strong> (senha: <code>OmniDesk@2026</code>)
-            <ul>
-                <li>Admin: <code>admin@omnidesk.local</code></li>
-                <li>Agente: <code>agent@omnidesk.local</code></li>
-                <li>Usuário: <code>user@omnidesk.local</code></li>
-            </ul>
-        </div>
+        @if (app()->environment('local'))
+            <div class="demo">
+                <strong>Contas de demonstração</strong> (senha: <code>OmniDesk@2026</code>)
+                <ul>
+                    <li>Admin: <code>admin@omnidesk.local</code></li>
+                    <li>Agente: <code>agent@omnidesk.local</code></li>
+                    <li>Usuário: <code>user@omnidesk.local</code></li>
+                </ul>
+            </div>
+        @endif
     </div>
 </body>
 </html>

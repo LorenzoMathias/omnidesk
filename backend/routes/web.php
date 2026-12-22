@@ -23,7 +23,9 @@ Route::get('/', function () {
 // =============================================================================
 Route::middleware('web')->group(function (): void {
     Route::get('/login', [SsoLoginController::class, 'showLoginForm'])->name('login');
-    Route::post('/login', [SsoLoginController::class, 'login'])->name('login.submit');
+    Route::post('/login', [SsoLoginController::class, 'login'])
+        ->middleware('throttle:10,1')
+        ->name('login.submit');
     Route::post('/logout', [SsoLoginController::class, 'logout'])->name('logout');
 });
 

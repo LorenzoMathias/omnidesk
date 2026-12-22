@@ -79,8 +79,8 @@ class OidcController extends Controller
             'sub' => (string) $user->getKey(),
         ];
 
-        $includeProfile = $user->tokenCan('profile') || $user->tokenCan('openid');
-        $includeEmail = $user->tokenCan('email') || $user->tokenCan('openid');
+        $includeProfile = $user->tokenCan('profile');
+        $includeEmail = $user->tokenCan('email');
 
         if ($includeProfile) {
             $claims['name'] = $user->name;
@@ -120,14 +120,52 @@ class OidcController extends Controller
         }
 
         $redirectUri = (string) $request->query('post_logout_redirect_uri', '');
-        $allowedFrontendOrigin = rtrim((string) env('FRONTEND_URL', 'http://localhost:3000'), '/');
+        $allowedFrontendOrigin = (string) config('app.frontend_url', 'http://localhost:3000');
 
-        if ($redirectUri !== '' && str_starts_with($redirectUri, $allowedFrontendOrigin)) {
+        if ($redirectUri !== '' && $this->isAllowedRedirectOrigin($redirectUri, $allowedFrontendOrigin)) {
             return redirect()->away($redirectUri);
         }
 
         return response()->json([
             'message' => 'Sessão SSO encerrada com sucesso.',
         ]);
+    }
+
+    /**
+     * Valida estritamente scheme, host e porta contra a origem permitida (mitiga CWE-601 Open Redirect).
+     * Rejeita userinfo (ex.: http://localhost:3000@evil.com) e subdomínios/prefixos forjados.
+     */
+    private function isAllowedRedirectOrigin(string $candidateUrl, string $allowedOrigin): bool
+    {
+        $candidate = parse_url($candidateUrl);
+        $allowed = parse_url($allowedOrigin);
+
+        if (! is_array($candidate) || ! is_array($allowed)) {
+            return false;
+        }
+
+        // Bloqueia credenciais embutidas na URL (user@host)
+        if (isset($candidate['user']) || isset($candidate['pass'])) {
+            return false;
+        }
+
+        $candidateScheme = strtolower((string) ($candidate['scheme'] ?? ''));
+        $allowedScheme = strtolower((string) ($allowed['scheme'] ?? ''));
+
+        if (! in_array($candidateScheme, ['http', 'https'], true) || $candidateScheme !== $allowedScheme) {
+            return false;
+        }
+
+        $candidateHost = strtolower((string) ($candidate['host'] ?? ''));
+        $allowedHost = strtolower((string) ($allowed['host'] ?? ''));
+
+        if ($candidateHost === '' || $candidateHost !== $allowedHost) {
+            return false;
+        }
+
+        $candidatePort = $candidate['port'] ?? ($candidateScheme === 'https' ? 443 : 80);
+        $allowedPort = $allowed['port'] ?? ($allowedScheme === 'https' ? 443 : 80);
+
+        return (int) $candidatePort === (int) $allowedPort;
     }
 }

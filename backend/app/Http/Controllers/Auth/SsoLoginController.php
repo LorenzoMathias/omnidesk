@@ -13,7 +13,7 @@ class SsoLoginController extends Controller
     public function showLoginForm(): View|RedirectResponse
     {
         if (Auth::guard('web')->check()) {
-            return redirect()->to(config('app.frontend_url', env('FRONTEND_URL', 'http://localhost:3000')));
+            return redirect()->to((string) config('app.frontend_url', 'http://localhost:3000'));
         }
 
         return view('sso.login');
@@ -38,7 +38,7 @@ class SsoLoginController extends Controller
 
         $request->session()->regenerate();
 
-        return redirect()->intended(env('FRONTEND_URL', 'http://localhost:3000'));
+        return redirect()->intended((string) config('app.frontend_url', 'http://localhost:3000'));
     }
 
     public function logout(Request $request): RedirectResponse
