@@ -1,6 +1,6 @@
 # OmniDesk
 
-Projeto prático de arquitetura distribuída com autenticação SSO (OAuth 2.1 / OIDC), Change Data Capture (Kafka + Debezium) e Assistente de IA com RAG e arquitetura multiagente.
+Projeto prático para fins de estudos sobre arquitetura distribuída com autenticação SSO (OAuth 2.1 / OIDC), Change Data Capture (Kafka + Debezium) e Assistente de IA com RAG e arquitetura multiagente.
 
 > Para detalhes técnicos, contratos e decisões de arquitetura, consulte o [`ARCHITECTURE.md`](./ARCHITECTURE.md).
 
