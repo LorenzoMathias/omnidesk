@@ -1,0 +1,44 @@
+# Environment files
+.env
+.env.local
+.env.*.local
+backend/.env
+backend/.env.backup
+backend/.env.production
+frontend/.env
+
+# Passport RSA keys (geradas automaticamente pelo backend/docker-entrypoint.sh)
+backend/storage/oauth-private.key
+backend/storage/oauth-public.key
+oauth-private.key
+oauth-public.key
+
+# Dependencies & Build outputs
+backend/vendor/
+backend/node_modules/
+backend/public/build/
+backend/public/hot
+backend/public/storage
+backend/storage/*.key
+backend/bootstrap/cache/*.php
+!backend/bootstrap/cache/.gitignore
+
+frontend/node_modules/
+frontend/.nuxt/
+frontend/.output/
+frontend/dist/
+frontend/.nitro/
+frontend/.cache/
+
+# Logs & temporary files
+*.log
+npm-debug.log*
+.phpunit.result.cache
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo

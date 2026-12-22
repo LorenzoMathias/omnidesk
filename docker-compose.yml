@@ -1,0 +1,132 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: omnidesk_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-omnidesk}
+      POSTGRES_USER: ${POSTGRES_USER:-omnidesk}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-omnidesk_secret_dev}
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --auth-local=scram-sha-256"
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-omnidesk} -d ${POSTGRES_DB:-omnidesk}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - omnidesk_net
+
+  pgbouncer:
+    build:
+      context: ./infra/pgbouncer
+      dockerfile: Dockerfile
+    container_name: omnidesk_pgbouncer
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-omnidesk}
+      DB_USER: ${POSTGRES_USER:-omnidesk}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-omnidesk_secret_dev}
+      PGBOUNCER_MAX_CLIENT_CONN: ${PGBOUNCER_MAX_CLIENT_CONN:-200}
+      PGBOUNCER_DEFAULT_POOL_SIZE: ${PGBOUNCER_DEFAULT_POOL_SIZE:-20}
+      PGBOUNCER_MIN_POOL_SIZE: ${PGBOUNCER_MIN_POOL_SIZE:-5}
+      PGBOUNCER_RESERVE_POOL_SIZE: ${PGBOUNCER_RESERVE_POOL_SIZE:-5}
+    ports:
+      - "${PGBOUNCER_PORT:-6432}:6432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 6432 -U ${POSTGRES_USER:-omnidesk}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - omnidesk_net
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: omnidesk_backend
+    restart: unless-stopped
+    depends_on:
+      pgbouncer:
+        condition: service_healthy
+    environment:
+      APP_URL: ${APP_URL:-http://localhost:8000}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+      DB_CONNECTION: pgsql
+      DB_HOST: pgbouncer
+      DB_PORT: 6432
+      DB_DATABASE: ${POSTGRES_DB:-omnidesk}
+      DB_USERNAME: ${POSTGRES_USER:-omnidesk}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-omnidesk_secret_dev}
+      SSO_WEB_CLIENT_ID: ${SSO_WEB_CLIENT_ID:-01950000-0000-7000-8000-000000000001}
+      SSO_WEB_CLIENT_REDIRECT_URI: ${SSO_WEB_CLIENT_REDIRECT_URI:-http://localhost:3000/auth/callback}
+    volumes:
+      - ./backend:/var/www/html
+    healthcheck:
+      test: ["CMD-SHELL", "php-fpm-healthcheck || nc -z 127.0.0.1 9000"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - omnidesk_net
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: omnidesk_nginx
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${NGINX_PORT:-8000}:80"
+    volumes:
+      - ./backend/public:/var/www/html/public:ro
+      - ./infra/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/nginx-health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - omnidesk_net
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: omnidesk_frontend
+    restart: unless-stopped
+    depends_on:
+      nginx:
+        condition: service_healthy
+    environment:
+      NUXT_HOST: 0.0.0.0
+      NUXT_PORT: 3000
+      NUXT_PUBLIC_API_BASE: ${APP_URL:-http://localhost:8000}
+      NUXT_INTERNAL_API_BASE: http://nginx:80
+      NUXT_PUBLIC_SSO_CLIENT_ID: ${SSO_WEB_CLIENT_ID:-01950000-0000-7000-8000-000000000001}
+      NUXT_PUBLIC_SSO_REDIRECT_URI: ${SSO_WEB_CLIENT_REDIRECT_URI:-http://localhost:3000/auth/callback}
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
+    networks:
+      - omnidesk_net
+
+volumes:
+  postgres_data:
+  frontend_node_modules:
+
+networks:
+  omnidesk_net:
+    driver: bridge
