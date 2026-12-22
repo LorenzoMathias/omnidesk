@@ -1,0 +1,148 @@
+stages:
+  - test
+  - build
+  - deploy
+  - rollback
+
+variables:
+  DOCKER_TLS_CERTDIR: "/certs"
+  IMAGE_TAG: "${CI_COMMIT_TAG:-$CI_COMMIT_SHORT_SHA}"
+  REGISTRY_PREFIX: "${CI_REGISTRY_IMAGE}"
+
+# =============================================================================
+# Stage 1: Automated Tests & Static Checks
+# =============================================================================
+test:backend:
+  stage: test
+  image: php:8.4-cli-alpine
+  before_script:
+    - apk add --no-cache bash curl git icu-dev oniguruma-dev openssl postgresql-dev sqlite-dev unzip zip
+    - docker-php-ext-install bcmath intl pdo_pgsql pdo_sqlite
+    - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
+  script:
+    - cd backend
+    - composer install --no-interaction --prefer-dist --optimize-autoloader
+    - cp -n .env.example .env || true
+    - php artisan key:generate --force --no-interaction
+    - mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache
+    - openssl genrsa -out storage/oauth-private.key 2048 2>/dev/null
+    - openssl rsa -in storage/oauth-private.key -pubout -out storage/oauth-public.key 2>/dev/null
+    - chmod 600 storage/oauth-private.key storage/oauth-public.key
+    - php artisan test
+
+test:ai-service:
+  stage: test
+  image: python:3.12-slim
+  variables:
+    PYTHONPATH: "."
+    OTEL_ENABLED: "false"
+  script:
+    - cd workers/python-rag
+    - pip install --no-cache-dir -r requirements.txt
+    - pytest -v
+
+test:frontend:
+  stage: test
+  image: node:22-alpine
+  script:
+    - cd frontend
+    - npm ci
+    - npm run typecheck
+
+# =============================================================================
+# Stage 2: Build & Push Versioned Docker Images (SemVer Tags)
+# =============================================================================
+.docker_build_template:
+  stage: build
+  image: docker:27-cli
+  services:
+    - docker:27-dind
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      when: manual
+  before_script:
+    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
+
+build:backend:
+  extends: .docker_build_template
+  script:
+    - docker build -t "${REGISTRY_PREFIX}/backend:${IMAGE_TAG}" ./backend
+    - docker push "${REGISTRY_PREFIX}/backend:${IMAGE_TAG}"
+
+build:frontend:
+  extends: .docker_build_template
+  script:
+    - docker build -t "${REGISTRY_PREFIX}/frontend:${IMAGE_TAG}" ./frontend
+    - docker push "${REGISTRY_PREFIX}/frontend:${IMAGE_TAG}"
+
+build:ai-service:
+  extends: .docker_build_template
+  script:
+    - docker build -t "${REGISTRY_PREFIX}/python-rag:${IMAGE_TAG}" ./workers/python-rag
+    - docker push "${REGISTRY_PREFIX}/python-rag:${IMAGE_TAG}"
+
+build:workers:
+  extends: .docker_build_template
+  script:
+    - docker build -t "${REGISTRY_PREFIX}/node-notifier:${IMAGE_TAG}" ./workers/node-notifier
+    - docker build -t "${REGISTRY_PREFIX}/php-audit:${IMAGE_TAG}" ./workers/php-audit
+    - docker push "${REGISTRY_PREFIX}/node-notifier:${IMAGE_TAG}"
+    - docker push "${REGISTRY_PREFIX}/php-audit:${IMAGE_TAG}"
+
+# =============================================================================
+# Stage 3: Deploy by Semantic Version Tag
+# =============================================================================
+deploy:production:
+  stage: deploy
+  image: alpine:3.20
+  environment:
+    name: production
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/'
+      when: manual
+  script:
+    - echo "Deploying OmniDesk release tag ${CI_COMMIT_TAG}..."
+    - |
+      if [ -n "${DEPLOY_WEBHOOK_URL:-}" ]; then
+        apk add --no-cache curl
+        curl -fsS -X POST "${DEPLOY_WEBHOOK_URL}" \
+          -H "Authorization: Bearer ${DEPLOY_WEBHOOK_TOKEN}" \
+          -H "Content-Type: application/json" \
+          -d "{\"action\":\"deploy\",\"tag\":\"${CI_COMMIT_TAG}\",\"registry\":\"${REGISTRY_PREFIX}\"}"
+      else
+        echo "DEPLOY_WEBHOOK_URL não configurada; registre os segredos de ambiente no GitLab CI/CD para ativar o deploy remoto."
+        echo "Artefatos prontos para tag ${CI_COMMIT_TAG} em ${REGISTRY_PREFIX}/*:${CI_COMMIT_TAG}"
+      fi
+
+# =============================================================================
+# Stage 4: Rollback to a Previous Semantic Version Tag
+# =============================================================================
+rollback:production:
+  stage: rollback
+  image: alpine:3.20
+  environment:
+    name: production
+  when: manual
+  variables:
+    ROLLBACK_TAG: ""
+  script:
+    - |
+      if [ -z "${ROLLBACK_TAG}" ]; then
+        echo "ERRO: informe a variável ROLLBACK_TAG (ex.: v1.0.0) ao acionar o job manual de rollback."
+        exit 1
+      fi
+      if ! echo "${ROLLBACK_TAG}" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+        echo "ERRO: ROLLBACK_TAG '${ROLLBACK_TAG}' deve seguir versionamento semântico (ex.: v1.2.3)."
+        exit 1
+      fi
+      echo "Executando rollback da stack OmniDesk para tag ${ROLLBACK_TAG}..."
+      if [ -n "${DEPLOY_WEBHOOK_URL:-}" ]; then
+        apk add --no-cache curl
+        curl -fsS -X POST "${DEPLOY_WEBHOOK_URL}" \
+          -H "Authorization: Bearer ${DEPLOY_WEBHOOK_TOKEN}" \
+          -H "Content-Type: application/json" \
+          -d "{\"action\":\"rollback\",\"tag\":\"${ROLLBACK_TAG}\",\"registry\":\"${REGISTRY_PREFIX}\"}"
+      else
+        echo "Dry-run de rollback validado para ${REGISTRY_PREFIX}/*:${ROLLBACK_TAG}"
+      fi

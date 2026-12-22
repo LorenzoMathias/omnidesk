@@ -8,6 +8,7 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\OAuth\JwksBuilder;
 use App\OAuth\OidcBearerTokenResponse;
+use App\Observability\TraceContext;
 use App\Policies\KbArticlePolicy;
 use App\Policies\TicketPolicy;
 use Dedoc\Scramble\Scramble;
@@ -31,6 +32,7 @@ class AppServiceProvider extends ServiceProvider
         Passport::$deviceCodeGrantEnabled = false;
 
         $this->app->singleton(JwksBuilder::class);
+        $this->app->scoped(TraceContext::class);
 
         Passport::useAuthorizationServerResponseType(
             new OidcBearerTokenResponse($this->app->make(JwksBuilder::class))

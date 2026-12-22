@@ -40,6 +40,10 @@ class WorkerConfig:
     gemini_embedding_model: str = "text-embedding-004"
     rag_top_k: int = 4
     rag_cache_ttl_seconds: int = 300
+    # Phase 4: Distributed Tracing (OpenTelemetry)
+    otel_enabled: bool = False
+    otel_service_name: str = "omnidesk-ai-service"
+    otel_exporter_endpoint: str = "http://otel-collector:4318"
 
     @classmethod
     def from_env(cls) -> "WorkerConfig":
@@ -75,4 +79,7 @@ class WorkerConfig:
             gemini_embedding_model=os.getenv("GEMINI_EMBEDDING_MODEL", "text-embedding-004").strip(),
             rag_top_k=int(os.getenv("RAG_TOP_K", "4")),
             rag_cache_ttl_seconds=int(os.getenv("RAG_CACHE_TTL_SECONDS", "300")),
+            otel_enabled=_parse_bool(os.getenv("OTEL_ENABLED"), False),
+            otel_service_name=os.getenv("OTEL_SERVICE_NAME", "omnidesk-ai-service").strip(),
+            otel_exporter_endpoint=os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://otel-collector:4318").rstrip("/"),
         )

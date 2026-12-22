@@ -6,6 +6,9 @@ from app.db import RagRepository, RetrievedChunk
 from app.embeddings import EmbeddingProvider, EmbeddingProviderFactory
 from app.finops import CachedAnswer, PromptCache
 from app.llm import ChatMessage, LLMProviderRegistry
+from app.telemetry import get_tracer
+
+_tracer = get_tracer("omnidesk.rag")
 
 
 SYSTEM_PROMPT_ASK = (
@@ -99,12 +102,19 @@ class RagService:
     ) -> dict[str, Any]:
         started = time.perf_counter()
         k = top_k or self._config.rag_top_k
-        chunks, retrieval_meta = self._repo.hybrid_search_chunks(
-            question,
-            self._embedder,
-            top_k=k,
-            category=category,
-        )
+        with _tracer.start_as_current_span("rag.hybrid_search") as search_span:
+            search_span.set_attribute("rag.action", "ask")
+            search_span.set_attribute("rag.top_k", k)
+            if category:
+                search_span.set_attribute("rag.category", category)
+            chunks, retrieval_meta = self._repo.hybrid_search_chunks(
+                question,
+                self._embedder,
+                top_k=k,
+                category=category,
+            )
+            search_span.set_attribute("rag.sources_count", len(chunks))
+            search_span.set_attribute("rag.mode", str(retrieval_meta.get("mode", "hybrid")))
 
         context_block = _format_sources_for_prompt(chunks)
         messages = [
@@ -158,12 +168,18 @@ class RagService:
             if str(c.get("body", "")).strip()
         ]
         search_query = f"{title}\n{description}"
-        chunks, retrieval_meta = self._repo.hybrid_search_chunks(
-            search_query,
-            self._embedder,
-            top_k=k,
-            category=None,
-        )
+        with _tracer.start_as_current_span("rag.hybrid_search") as search_span:
+            search_span.set_attribute("rag.action", "ticket_suggest")
+            search_span.set_attribute("rag.ticket_id", ticket_id)
+            search_span.set_attribute("rag.top_k", k)
+            chunks, retrieval_meta = self._repo.hybrid_search_chunks(
+                search_query,
+                self._embedder,
+                top_k=k,
+                category=None,
+            )
+            search_span.set_attribute("rag.sources_count", len(chunks))
+            search_span.set_attribute("rag.mode", str(retrieval_meta.get("mode", "hybrid")))
 
         context_block = _format_sources_for_prompt(chunks)
         comments_block = "\n".join(comment_lines) if comment_lines else "Nenhum comentário ainda."
@@ -275,13 +291,21 @@ class RagService:
                 "retrieval": retrieval_meta,
             }
 
-        llm_result = self._registry.generate(
-            messages,
-            requested_provider=requested_provider,
-            model=model,
-            context_chunks=[_chunk_to_context_dict(c) for c in chunks],
-            metadata=metadata,
-        )
+        with _tracer.start_as_current_span("rag.llm_generate") as llm_span:
+            llm_span.set_attribute("rag.action", action)
+            llm_span.set_attribute("llm.requested_provider", requested_provider or "auto")
+            llm_result = self._registry.generate(
+                messages,
+                requested_provider=requested_provider,
+                model=model,
+                context_chunks=[_chunk_to_context_dict(c) for c in chunks],
+                metadata=metadata,
+            )
+            llm_span.set_attribute("llm.provider", llm_result.provider)
+            llm_span.set_attribute("llm.model", llm_result.model)
+            llm_span.set_attribute("finops.total_tokens", llm_result.total_tokens)
+            llm_span.set_attribute("finops.cache_hit", False)
+            llm_span.set_attribute("llm.fallback_used", llm_result.fallback_used)
 
         self._cache.put(
             cache_key,

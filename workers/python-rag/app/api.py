@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from app.config import WorkerConfig
 from app.llm import LLMProviderError
 from app.rag import RagService
+from app.telemetry import configure_telemetry
 
 
 class AskRequest(BaseModel):
@@ -78,6 +79,7 @@ def create_app(
         description="Serviço interno de IA com abstração de LLMs (Adapter Pattern), RAG híbrido sobre kb_document_chunks e telemetria FinOps.",
         lifespan=lifespan,
     )
+    configure_telemetry(app, cfg)
 
     @app.get("/health")
     def health() -> dict[str, Any]:

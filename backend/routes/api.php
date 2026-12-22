@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AiAssistantController;
+use App\Http\Controllers\Api\V1\AnalyticsController;
 use App\Http\Controllers\Api\V1\KbArticleController;
 use App\Http\Controllers\Api\V1\TicketCommentController;
 use App\Http\Controllers\Api\V1\TicketController;
@@ -30,6 +31,7 @@ Route::prefix('v1')
         Route::middleware(CheckToken::using('tickets:read'))->group(function (): void {
             Route::get('/tickets', [TicketController::class, 'index'])->name('tickets.index');
             Route::get('/tickets/{ticket}', [TicketController::class, 'show'])->name('tickets.show');
+            Route::get('/analytics/sla', [AnalyticsController::class, 'sla'])->name('analytics.sla');
         });
 
         Route::middleware(CheckToken::using('tickets:write'))->group(function (): void {

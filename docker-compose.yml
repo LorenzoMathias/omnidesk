@@ -81,6 +81,10 @@ services:
       AI_INTERNAL_TOKEN: ${AI_INTERNAL_TOKEN:-omnidesk-internal-ai-dev-token}
       AI_SERVICE_TIMEOUT: ${AI_SERVICE_TIMEOUT:-30}
       LLM_PROVIDER: ${LLM_PROVIDER:-auto}
+      OTEL_ENABLED: ${OTEL_ENABLED:-true}
+      OTEL_SERVICE_NAME: omnidesk-backend
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
+      OTEL_EXPORTER_TIMEOUT: ${OTEL_EXPORTER_TIMEOUT:-1.5}
     volumes:
       - ./backend:/var/www/html
     healthcheck:
@@ -376,6 +380,9 @@ services:
       DB_DATABASE: ${POSTGRES_DB:-omnidesk}
       DB_USERNAME: ${POSTGRES_USER:-omnidesk}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-omnidesk_secret_dev}
+      OTEL_ENABLED: ${OTEL_ENABLED:-true}
+      OTEL_SERVICE_NAME: omnidesk-ai-service
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
     ports:
       - "${AI_SERVICE_PORT:-8090}:8090"
     healthcheck:
@@ -383,6 +390,38 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+    networks:
+      - omnidesk_net
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.62.0
+    container_name: omnidesk_jaeger
+    restart: unless-stopped
+    mem_limit: 256m
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+      MEMORY_MAX_TRACES: ${JAEGER_MEMORY_MAX_TRACES:-5000}
+      GOMEMLIMIT: 192MiB
+      LOG_LEVEL: warn
+    ports:
+      - "${JAEGER_UI_PORT:-16686}:16686"
+    networks:
+      - omnidesk_net
+
+  otel-collector:
+    image: otel/opentelemetry-collector:0.114.0
+    container_name: omnidesk_otel_collector
+    restart: unless-stopped
+    mem_limit: 128m
+    depends_on:
+      - jaeger
+    environment:
+      GOMEMLIMIT: 96MiB
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./infra/otel/otel-collector-config.yaml:/etc/otelcol/config.yaml:ro
+    ports:
+      - "${OTEL_HTTP_PORT:-4318}:4318"
     networks:
       - omnidesk_net
 

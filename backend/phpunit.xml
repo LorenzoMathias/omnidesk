@@ -34,5 +34,7 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <env name="OTEL_ENABLED" value="false" force="true"/>
+        <server name="OTEL_ENABLED" value="false" force="true"/>
     </php>
 </phpunit>

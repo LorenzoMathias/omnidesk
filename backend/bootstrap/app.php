@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\TraceRequest;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -21,6 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'userinfo',
             'oauth/logout',
         ]);
+        $middleware->prependToGroup('api', TraceRequest::class);
         $middleware->alias([
             'scope' => CheckToken::class,
             'scopes' => CheckTokenForAnyScope::class,

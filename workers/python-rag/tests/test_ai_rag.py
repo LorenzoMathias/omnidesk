@@ -212,3 +212,29 @@ def test_fastapi_enforces_internal_token_on_v1_endpoints() -> None:
     )
     assert suggest_res.status_code == 200
     assert "OMN-000001" in suggest_res.json()["answer"]
+
+
+def test_fastapi_propagates_w3c_traceparent_header() -> None:
+    cfg = _make_config(ai_internal_token="token-trace-123", otel_enabled=False)
+    fake_repo = FakeRagRepository([])
+    service = RagService(cfg, repo=fake_repo)
+    app = create_app(config=cfg, rag_service=service)
+    client = TestClient(app)
+
+    incoming_trace_id = "4bf92f3577b34da6a3ce929d0e0e4736"
+    incoming_parent_span = "00f067aa0ba902b7"
+    incoming_traceparent = f"00-{incoming_trace_id}-{incoming_parent_span}-01"
+
+    response = client.get(
+        "/v1/providers",
+        headers={
+            "X-Internal-Token": "token-trace-123",
+            "traceparent": incoming_traceparent,
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.headers.get("x-trace-id") == incoming_trace_id
+    out_traceparent = response.headers.get("traceparent", "")
+    assert out_traceparent.startswith(f"00-{incoming_trace_id}-")
+    assert out_traceparent != incoming_traceparent
