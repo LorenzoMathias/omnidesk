@@ -40,10 +40,9 @@ if [ -f "artisan" ]; then
         openssl rsa -in "$PRIVATE_KEY" -pubout -out "$PUBLIC_KEY" 2>/dev/null
     fi
 
-    # Permissões compatíveis com league/oauth2-server CryptKey (sem permissão para outros)
+    # Permissões compatíveis com league/oauth2-server CryptKey (600 para ambas as chaves)
     chown -R www-data:www-data storage bootstrap/cache
-    chmod 600 "$PRIVATE_KEY"
-    chmod 644 "$PUBLIC_KEY"
+    chmod 600 "$PRIVATE_KEY" "$PUBLIC_KEY"
 fi
 
 # Aguarda o PgBouncer responder antes de subir o PHP-FPM
