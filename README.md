@@ -17,14 +17,15 @@ Projeto prático para fins de estudos sobre arquitetura distribuída com autenti
 - [x] **Etapa 1:** Infraestrutura Docker, PostgreSQL 16, PgBouncer em modo `transaction` e setup do Laravel 13
 - [x] **Etapa 2:** SSO (OAuth 2.1 + PKCE + OIDC), rotação de refresh token com detecção de reuso, gestão de sessões, CRUDs e OpenAPI 3.1
 - [x] **Etapa 3:** Frontend Nuxt 3 integrado ao fluxo PKCE, single-flight lock e auditoria AppSec (25 testes / 372 asserções)
-- [ ] **Fase 2:** CDC com Debezium + Kafka e workers assíncronos (`node-notifier`, `python-rag`, `php-audit`)
+- [x] **Fase 2:** CDC com Debezium + Kafka e workers assíncronos (`node-notifier`, `python-rag`, `php-audit`)
 - [ ] **Fase 3:** Assistente de IA com RAG e orquestração multiagente
 - [ ] **Fase 4:** CI/CD e automação de deploy
 
 ## Como rodar localmente
 
 ```bash
-git clone [https://github.com/LorenzoMathias/omnidesk.git](https://github.com/LorenzoMathias/omnidesk.git)
+git clone https://github.com/LorenzoMathias/omnidesk.git
 cd omnidesk
 cp .env.example .env
 docker compose up -d --build
+```
