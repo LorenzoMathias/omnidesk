@@ -10,5 +10,5 @@ if (auth.isAuthenticated.value) {
 </script>
 
 <template>
-  <div class="p-8 text-center text-sm text-slate-500">Redirecionando...</div>
+  <div class="p-8 text-center text-sm text-zinc-500 dark:text-zinc-400">Redirecionando...</div>
 </template>

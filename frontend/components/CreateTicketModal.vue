@@ -41,26 +41,47 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
-    <div class="w-full max-w-lg rounded-2xl bg-white shadow-xl border border-slate-200 overflow-hidden">
-      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
-        <h2 class="text-lg font-semibold text-slate-900">Abrir Novo Chamado</h2>
+  <div
+    class="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/25 dark:bg-black/60 backdrop-blur-[1px] p-4"
+    @click.self="emit('close')"
+  >
+    <div class="w-full max-w-lg rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-sm overflow-hidden">
+      <div class="px-5 py-4 border-b border-zinc-200/80 dark:border-zinc-800 flex items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">Novo chamado</h2>
+          <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">Registre um incidente ou solicitação para a equipe.</p>
+        </div>
         <button
           type="button"
-          class="text-slate-400 hover:text-slate-600 text-xl leading-none"
+          class="w-7 h-7 rounded-md inline-flex items-center justify-center text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+          aria-label="Fechar modal"
           @click="emit('close')"
         >
-          &times;
+          <svg
+            class="w-4 h-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </svg>
         </button>
       </div>
 
-      <form class="p-6 space-y-4" @submit.prevent="submit">
-        <div v-if="errorMessage" class="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-sm">
+      <form class="p-5 space-y-4" @submit.prevent="submit">
+        <div
+          v-if="errorMessage"
+          class="px-3 py-2.5 rounded-md bg-rose-50/80 dark:bg-rose-950/50 border border-rose-200/80 dark:border-rose-800/60 text-rose-800 dark:text-rose-300 text-xs"
+        >
           {{ errorMessage }}
         </div>
 
         <div>
-          <label class="block text-sm font-medium text-slate-700 mb-1">Título</label>
+          <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">Título</label>
           <input
             v-model="title"
             type="text"
@@ -68,16 +89,16 @@ async function submit(): Promise<void> {
             minlength="5"
             maxlength="200"
             placeholder="Ex.: Erro de permissão no banco de staging"
-            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none"
+            class="w-full h-9 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:border-zinc-400 dark:focus:border-zinc-600 focus:ring-2 focus:ring-zinc-900/5 dark:focus:ring-zinc-100/10 outline-none transition"
           >
         </div>
 
-        <div class="grid grid-cols-2 gap-4">
+        <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-sm font-medium text-slate-700 mb-1">Prioridade</label>
+            <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">Prioridade</label>
             <select
               v-model="priority"
-              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-blue-500 outline-none"
+              class="w-full h-9 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus:border-zinc-400 dark:focus:border-zinc-600 focus:ring-2 focus:ring-zinc-900/5 dark:focus:ring-zinc-100/10 outline-none transition"
             >
               <option value="low">Baixa</option>
               <option value="medium">Média</option>
@@ -87,10 +108,10 @@ async function submit(): Promise<void> {
           </div>
 
           <div>
-            <label class="block text-sm font-medium text-slate-700 mb-1">Categoria</label>
+            <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">Categoria</label>
             <select
               v-model="category"
-              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-blue-500 outline-none"
+              class="w-full h-9 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus:border-zinc-400 dark:focus:border-zinc-600 focus:ring-2 focus:ring-zinc-900/5 dark:focus:ring-zinc-100/10 outline-none transition"
             >
               <option value="infrastructure">Infraestrutura</option>
               <option value="access">Acesso / SSO</option>
@@ -102,21 +123,21 @@ async function submit(): Promise<void> {
         </div>
 
         <div>
-          <label class="block text-sm font-medium text-slate-700 mb-1">Descrição detalhada</label>
+          <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">Descrição detalhada</label>
           <textarea
             v-model="description"
             rows="4"
             required
             minlength="10"
             placeholder="Descreva o problema, impacto e passos para reproduzir..."
-            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none"
+            class="w-full rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3 py-2 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:border-zinc-400 dark:focus:border-zinc-600 focus:ring-2 focus:ring-zinc-900/5 dark:focus:ring-zinc-100/10 outline-none transition resize-y"
           />
         </div>
 
-        <div class="pt-2 flex items-center justify-end gap-3">
+        <div class="pt-2 border-t border-zinc-200/70 dark:border-zinc-800 flex items-center justify-end gap-2">
           <button
             type="button"
-            class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-50"
+            class="h-9 px-3.5 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 text-sm font-medium hover:bg-zinc-50 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors"
             @click="emit('close')"
           >
             Cancelar
@@ -124,9 +145,9 @@ async function submit(): Promise<void> {
           <button
             type="submit"
             :disabled="submitting"
-            class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold disabled:opacity-60"
+            class="h-9 px-4 rounded-md bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-900 text-sm font-medium disabled:opacity-50 transition-colors"
           >
-            {{ submitting ? 'Enviando...' : 'Criar Chamado' }}
+            {{ submitting ? 'Enviando...' : 'Criar chamado' }}
           </button>
         </div>
       </form>

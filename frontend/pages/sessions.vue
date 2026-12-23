@@ -82,7 +82,7 @@ async function testRefreshRotation(): Promise<void> {
   try {
     const oldJti = currentTokenJti.value
     await auth.refreshTokens()
-    feedback.value = `Refresh Token rotacionado com sucesso! Novo JWT emitido (jti anterior ${oldJti} invalidado).`
+    feedback.value = `Refresh Token rotacionado com sucesso. Novo JWT emitido (jti anterior ${oldJti} invalidado).`
     await fetchSessions()
   } catch (err: any) {
     error.value = err?.data?.error_description || 'Falha ao rotacionar o token.'
@@ -93,26 +93,34 @@ async function testRefreshRotation(): Promise<void> {
 
 function formatDate(iso: string | null): string {
   if (!iso) return '—'
-  return new Date(iso).toLocaleString('pt-BR')
+  return new Date(iso).toLocaleString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
 }
 
 onMounted(fetchSessions)
 </script>
 
 <template>
-  <div>
-    <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+  <div class="space-y-5">
+    <div class="flex flex-wrap items-center justify-between gap-4">
       <div>
-        <h1 class="text-2xl font-bold text-slate-900">Sessões Ativas &amp; Segurança SSO</h1>
-        <p class="text-sm text-slate-500 mt-0.5">
-          Gerencie dispositivos autenticados via OAuth 2.1 + PKCE e revogue acessos instantaneamente.
+        <h1 class="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+          Sessões ativas e segurança SSO
+        </h1>
+        <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">
+          Gerencie dispositivos autenticados via OAuth 2.1 + PKCE e revogue acessos.
         </p>
       </div>
 
       <button
         type="button"
         :disabled="revokingOthers || otherSessionsCount === 0"
-        class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold shadow-sm transition disabled:opacity-50 disabled:cursor-not-allowed"
+        class="h-9 px-3.5 rounded-md border border-rose-200 dark:border-rose-900/70 bg-white dark:bg-zinc-900 hover:bg-rose-50 dark:hover:bg-rose-950/50 text-rose-700 dark:text-rose-400 text-xs font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed tabular-nums"
         @click="revokeOtherDevices"
       >
         {{
@@ -123,89 +131,114 @@ onMounted(fetchSessions)
       </button>
     </div>
 
-    <!-- Card de telemetria JWT & Rotação de Refresh Token -->
-    <div class="bg-white rounded-xl border border-slate-200 p-5 mb-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 flex-1 text-sm">
+    <!-- Telemetria JWT & Rotação de Refresh Token -->
+    <div class="bg-white dark:bg-zinc-900 rounded-lg border border-zinc-200/80 dark:border-zinc-800 p-5 flex flex-wrap items-center justify-between gap-4">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-5 flex-1">
         <div>
-          <div class="text-xs text-slate-400">JWT Access Token (jti)</div>
-          <div class="font-mono font-semibold text-slate-800 mt-0.5">{{ currentTokenJti }}</div>
+          <div class="text-[11px] font-medium text-zinc-400 dark:text-zinc-500">JWT Access Token (jti)</div>
+          <div class="font-mono text-sm font-medium text-zinc-900 dark:text-zinc-100 mt-0.5 tabular-nums">
+            {{ currentTokenJti }}
+          </div>
         </div>
         <div>
-          <div class="text-xs text-slate-400">Expira às</div>
-          <div class="font-semibold text-slate-800 mt-0.5">{{ tokenExpiresLabel }}</div>
+          <div class="text-[11px] font-medium text-zinc-400 dark:text-zinc-500">Expira às</div>
+          <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100 mt-0.5 tabular-nums">
+            {{ tokenExpiresLabel }}
+          </div>
         </div>
         <div>
-          <div class="text-xs text-slate-400">Última rotação</div>
-          <div class="font-semibold text-slate-800 mt-0.5">{{ formatDate(auth.lastRotatedAt.value) }}</div>
+          <div class="text-[11px] font-medium text-zinc-400 dark:text-zinc-500">Última rotação</div>
+          <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100 mt-0.5 tabular-nums">
+            {{ formatDate(auth.lastRotatedAt.value) }}
+          </div>
         </div>
       </div>
 
       <button
         type="button"
         :disabled="rotatingToken"
-        class="px-4 py-2 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold transition disabled:opacity-60"
+        class="h-9 px-3.5 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 text-xs font-medium transition-colors disabled:opacity-50"
         @click="testRefreshRotation"
       >
-        {{ rotatingToken ? 'Rotacionando...' : 'Rotacionar Refresh Token agora' }}
+        {{ rotatingToken ? 'Rotacionando...' : 'Rotacionar Refresh Token' }}
       </button>
     </div>
 
-    <div v-if="feedback" class="mb-4 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm">
+    <div
+      v-if="feedback"
+      class="px-4 py-3 rounded-lg bg-emerald-50/80 dark:bg-emerald-950/50 border border-emerald-200/80 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300 text-xs"
+    >
       {{ feedback }}
     </div>
 
-    <div v-if="error" class="mb-4 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
+    <div
+      v-if="error"
+      class="px-4 py-3 rounded-lg bg-rose-50/80 dark:bg-rose-950/50 border border-rose-200/80 dark:border-rose-800/60 text-rose-800 dark:text-rose-300 text-xs"
+    >
       {{ error }}
     </div>
 
     <!-- Lista de sessões -->
-    <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-      <div v-if="loading" class="p-10 text-center text-sm text-slate-500">
+    <div class="bg-white dark:bg-zinc-900 rounded-lg border border-zinc-200/80 dark:border-zinc-800 overflow-hidden">
+      <div class="px-5 py-3 bg-zinc-50/70 dark:bg-zinc-950/60 border-b border-zinc-200/80 dark:border-zinc-800 flex items-center justify-between">
+        <span class="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+          Dispositivos conectados
+        </span>
+        <span class="text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
+          {{ sessions.length }}
+        </span>
+      </div>
+
+      <div v-if="loading" class="p-12 text-center text-sm text-zinc-500 dark:text-zinc-400">
         Carregando sessões ativas...
       </div>
 
-      <div v-else-if="sessions.length === 0" class="p-10 text-center text-sm text-slate-500">
+      <div v-else-if="sessions.length === 0" class="p-12 text-center text-sm text-zinc-500 dark:text-zinc-400">
         Nenhuma sessão ativa encontrada.
       </div>
 
-      <div v-else class="divide-y divide-slate-100">
+      <div v-else class="divide-y divide-zinc-200/70 dark:divide-zinc-800/80">
         <div
           v-for="session in sessions"
           :key="session.id"
-          class="px-6 py-4 flex flex-wrap items-center justify-between gap-4"
-          :class="session.is_current ? 'bg-emerald-50/40' : ''"
+          class="px-5 py-4 flex flex-wrap items-center justify-between gap-4"
         >
           <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-2.5 flex-wrap">
-              <span class="font-semibold text-slate-900">{{ session.device_name }}</span>
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-sm font-medium text-zinc-900 dark:text-zinc-100">{{ session.device_name }}</span>
               <span
                 v-if="session.is_current"
-                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200"
+                class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50/80 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60"
               >
-                Dispositivo atual
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400" />
+                <span>Dispositivo atual</span>
               </span>
             </div>
 
-            <div class="mt-1.5 text-xs text-slate-500 flex flex-wrap gap-x-4 gap-y-1">
-              <span>IP: <strong class="text-slate-700">{{ session.ip_address || '—' }}</strong></span>
-              <span>Última atividade: <strong class="text-slate-700">{{ formatDate(session.last_active_at) }}</strong></span>
+            <div class="mt-1.5 text-xs text-zinc-500 dark:text-zinc-400 flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
+              <span>
+                IP: <span class="font-mono text-zinc-700 dark:text-zinc-300">{{ session.ip_address || '—' }}</span>
+              </span>
+              <span>
+                Última atividade: <span class="text-zinc-700 dark:text-zinc-300">{{ formatDate(session.last_active_at) }}</span>
+              </span>
               <span>Iniciada em: {{ formatDate(session.created_at) }}</span>
             </div>
 
-            <div v-if="session.user_agent" class="mt-1 text-[11px] text-slate-400 truncate max-w-2xl">
+            <div v-if="session.user_agent" class="mt-1 text-[11px] text-zinc-400 dark:text-zinc-500 truncate max-w-2xl">
               {{ session.user_agent }}
             </div>
           </div>
 
-          <div>
-            <span v-if="session.is_current" class="text-xs font-medium text-emerald-700">
-              Sessão protegida
+          <div class="shrink-0">
+            <span v-if="session.is_current" class="text-xs text-zinc-400 dark:text-zinc-500">
+              Sessão atual
             </span>
             <button
               v-else
               type="button"
               :disabled="revokingId === session.id"
-              class="px-3.5 py-1.5 rounded-lg border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-semibold transition disabled:opacity-50"
+              class="h-8 px-3 rounded-md border border-rose-200 dark:border-rose-900/70 bg-white dark:bg-zinc-950 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 text-xs font-medium transition-colors disabled:opacity-50"
               @click="revokeSession(session)"
             >
               {{ revokingId === session.id ? 'Encerrando...' : 'Encerrar sessão' }}

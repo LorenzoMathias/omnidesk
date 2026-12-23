@@ -36,24 +36,43 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="min-h-screen bg-slate-950 flex items-center justify-center p-6 text-slate-100">
-    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center">
+  <div class="min-h-screen bg-[#FAFAFA] dark:bg-[#09090B] text-zinc-900 dark:text-zinc-100 flex items-center justify-center p-6">
+    <div class="w-full max-w-sm bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-lg p-6 text-center">
       <template v-if="!error">
-        <div class="w-10 h-10 mx-auto mb-4 rounded-full border-2 border-blue-500 border-t-transparent animate-spin" />
-        <h1 class="text-lg font-semibold">Validando PKCE e emitindo JWT...</h1>
-        <p class="mt-2 text-xs text-slate-400">
-          Verificando state CSRF, trocando authorization code por Access Token + Refresh Token + ID Token OIDC.
+        <div class="w-7 h-7 mx-auto mb-4 rounded-full border-2 border-zinc-900 dark:border-zinc-100 border-t-transparent dark:border-t-transparent animate-spin" />
+        <h1 class="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+          Validando autenticação SSO...
+        </h1>
+        <p class="mt-1.5 text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
+          Verificando state CSRF e trocando o código PKCE pelos tokens de acesso.
         </p>
       </template>
 
       <template v-else>
-        <h1 class="text-lg font-semibold text-rose-400">Erro na autenticação SSO</h1>
-        <p class="mt-2 text-sm text-slate-300">{{ error }}</p>
+        <div class="w-8 h-8 mx-auto mb-3 rounded-md bg-rose-50 dark:bg-rose-950/50 border border-rose-200/80 dark:border-rose-800/60 text-rose-700 dark:text-rose-400 flex items-center justify-center">
+          <svg
+            class="w-4 h-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" y1="8" x2="12" y2="12" />
+            <line x1="12" y1="16" x2="12.01" y2="16" />
+          </svg>
+        </div>
+        <h1 class="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+          Erro na autenticação SSO
+        </h1>
+        <p class="mt-1.5 text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">{{ error }}</p>
         <NuxtLink
           to="/login"
-          class="inline-block mt-6 px-5 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold"
+          class="inline-flex items-center justify-center mt-5 h-9 px-4 rounded-md bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-900 text-xs font-medium transition-colors"
         >
-          Voltar ao Login
+          Voltar ao login
         </NuxtLink>
       </template>
     </div>
